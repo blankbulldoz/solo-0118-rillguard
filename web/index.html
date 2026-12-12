@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>砺格 · 扇区工作台</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/surface.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <img src="/mark.svg" width="37" alt="" /><strong>砺格</strong
+        ><span class="divide"></span>扇区工作台<span id="link" class="chip"
+          >正在连接</span
+        ><button class="plain" id="process">进程详情 ↗</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="headline">
+        <div>
+          <p class="kicker">临时介质　 /　 单进程</p>
+          <h1>并发读写</h1>
+        </div>
+        <div class="metrics">
+          <div>执行位<b id="used">—</b></div>
+          <div>等待中<b id="queued">—</b></div>
+          <div title="最近 100 笔已结束且实际执行过的操作">
+            等待 P95<b id="p95">—</b>
+          </div>
+          <div>已完成<b id="done">—</b></div>
+        </div>
+      </div>
+      <div class="desk">
+        <section class="board">
+          <div class="bar">
+            <div id="volumes" class="switch">
+              <button data-volume="jade" aria-pressed="true">青砾卷</button
+              ><button data-volume="rust" aria-pressed="false">赤砾卷</button>
+            </div>
+            <span class="sub">256 扇区 · 每区 4 KiB</span>
+          </div>
+          <div class="grid" id="grid" aria-label="选择起始扇区"></div>
+          <div class="legend">
+            <span>空闲</span><span>选区</span><span>保护范围</span
+            ><span>执行中</span><span>等待中</span>
+          </div>
+          <div class="selection">
+            <div><small>申请区间</small><b id="range"></b></div>
+            <div><small>当前保护区间</small><b id="guard"></b></div>
+            <button
+              class="secondary"
+              id="burst"
+              title="在当前卷的 0 至 15 号扇区分四路连续提交异或写"
+            >
+              模拟相邻写入 ↗
+            </button>
+          </div>
+        </section>
+        <section class="compose">
+          <h2>发起操作</h2>
+          <form id="operation">
+            <div class="switch" id="kinds">
+              <button type="button" data-kind="read" aria-pressed="true">
+                读取</button
+              ><button type="button" data-kind="fill" aria-pressed="false">
+                填充</button
+              ><button type="button" data-kind="xor" aria-pressed="false">
+                异或
+              </button>
+            </div>
+            <div class="pair">
+              <label
+                >起始扇区<input
+                  id="start"
+                  type="number"
+                  value="12"
+                  min="0"
+                  max="255"
+                  required /></label
+              ><label
+                >扇区数<input
+                  id="count"
+                  type="number"
+                  value="8"
+                  min="1"
+                  max="64"
+                  required
+              /></label>
+            </div>
+            <label id="valueBox" hidden
+              >字节值 · 0 到 255<input
+                id="value"
+                type="number"
+                min="0"
+                max="255"
+                value="85"
+                required /></label
+            ><label id="expectBox" hidden
+              >前置摘要（可选）<input
+                id="expected"
+                placeholder="粘贴整段 SHA-256"
+                pattern="[a-f0-9]{64}"
+            /></label>
+            <label class="pace"
+              >每区占用 <output id="delay">20 毫秒</output
+              ><input
+                id="pace"
+                type="range"
+                min="0"
+                max="80"
+                value="20" /></label
+            ><button id="submit" class="primary">提交读取 →</button>
+          </form>
+        </section>
+        <section class="tune">
+          <div>
+            <h2>在线保护格 <span id="revision"></span></h2>
+            <p id="profile"></p>
+          </div>
+          <div class="tools">
+            <div class="switch" id="widths" aria-label="格宽（扇区）">
+              <button>1</button><button>4</button><button>16</button
+              ><button>64</button>
+            </div>
+            <button id="apply">应用格宽</button><button id="undo">复原</button>
+          </div>
+        </section>
+        <section class="activity">
+          <div class="bar">
+            <h2>操作流</h2>
+            <span class="sub">在途操作与最近 24 份回执</span>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>票号</th>
+                  <th>操作</th>
+                  <th>区间</th>
+                  <th>保护代</th>
+                  <th>状态</th>
+                  <th>等待 / 执行（毫秒）</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <footer>临时卷仅在本次进程内有效。服务退出后，数据将清空。</footer>
+    </main>
+    <dialog id="detail">
+      <div class="bar">
+        <h2 id="title"></h2>
+        <button class="plain" id="close">关闭 ×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,298 @@
+.board {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 32px repeat(32, 1fr);
+  gap: 4px;
+  align-items: center;
+  margin: 20px 0 13px;
+}
+.grid span {
+  font: 11px var(--mono);
+  color: #7a8987;
+}
+.grid button,
+.legend span:before {
+  background: #e7ece9;
+  border-radius: 3px;
+}
+.grid button {
+  padding: 0;
+  aspect-ratio: 1;
+  min-width: 0;
+  width: 100%;
+  max-height: 22px;
+}
+.grid button.cover,
+.legend span:nth-child(3):before {
+  background: #d3e7dd;
+  box-shadow: inset 0 0 0 1px #aacabb;
+}
+.grid button.pick,
+.legend span:nth-child(2):before {
+  background: #188778;
+  box-shadow: none;
+}
+.grid button.waiting,
+.legend span:nth-child(5):before {
+  background: #f3ae59;
+}
+.grid button.running,
+.legend span:nth-child(4):before {
+  background: #4565bf;
+}
+.grid button:hover {
+  outline: 2px solid var(--ink);
+}
+.legend {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.legend span:before {
+  width: 10px;
+  height: 10px;
+}
+.selection {
+  gap: 32px;
+  margin-top: 20px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.selection b {
+  font-size: 16px;
+}
+.selection button {
+  margin-left: auto;
+}
+.compose form,
+.compose label {
+  display: grid;
+  gap: 14px;
+}
+.compose label {
+  font-size: 13px;
+  gap: 6px;
+  min-width: 0;
+}
+.compose label[hidden] {
+  display: none;
+}
+.compose form {
+  margin-top: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+input:not([type="range"]) {
+  border: 1px solid #d5dfda;
+  border-radius: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 11px;
+  font: 15px var(--mono);
+}
+.pace {
+  grid-template-columns: 1fr auto;
+}
+.pace output {
+  color: var(--teal);
+}
+input[type="range"] {
+  grid-column: 1/-1;
+  accent-color: var(--teal);
+  width: 100%;
+  margin: 3px 0 6px;
+}
+.tune {
+  background: #153d3b;
+  color: white;
+  border: 0;
+}
+.tune h2 span {
+  font-size: 12px;
+  color: #c5edaa;
+  font-weight: 500;
+  margin-left: 8px;
+}
+.tune p {
+  font-size: 13px;
+  color: #c1d4ce;
+  margin-top: 4px;
+}
+.tools {
+  gap: 10px;
+}
+.tools .switch {
+  background: #0d302e;
+}
+.tools .switch button {
+  color: #d5e7e4;
+  font: 600 15px var(--mono);
+  padding: 9px 17px;
+}
+.tools .switch [aria-pressed="true"] {
+  color: #173c32;
+  background: #c0f49b;
+}
+.tools button:hover {
+  background: #305653;
+}
+#apply {
+  background: #fff;
+  color: #174640;
+}
+#undo {
+  border: 1px solid #668480;
+}
+.scroll {
+  overflow: auto;
+  margin-top: 16px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-size: 12px;
+  background: #f6f8f6;
+  color: var(--mute);
+  font-weight: 500;
+}
+.empty {
+  text-align: center;
+  color: var(--mute);
+  padding: 25px;
+}
+.waiting,
+.mismatch,
+.failed {
+  color: #a6510b;
+}
+.done {
+  color: var(--teal);
+}
+.running {
+  color: #4565bf;
+}
+.cancelled {
+  color: var(--mute);
+}
+@media (max-width: 940px) {
+  .desk {
+    grid-template-columns: 1fr;
+  }
+  .tune {
+    flex-wrap: wrap;
+  }
+  .metrics > div {
+    padding: 0 16px;
+  }
+  .grid button {
+    max-height: none;
+  }
+}
+@media (max-width: 640px) {
+  .wrap {
+    padding: 0 14px;
+  }
+  .top {
+    gap: 6px;
+    font-size: 12px;
+    height: 58px;
+  }
+  .top strong {
+    font-size: 16px;
+  }
+  .top img {
+    width: 28px;
+  }
+  .top .plain {
+    padding: 4px;
+  }
+  .chip {
+    padding: 4px 7px;
+  }
+  .headline {
+    align-items: start;
+    flex-direction: column;
+    margin: 20px 0;
+  }
+  .metrics {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .metrics > div,
+  .metrics > div:last-child {
+    min-width: 0;
+    border: none;
+    padding: 0 4px;
+  }
+  .metrics b {
+    font-size: 16px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .desk {
+    gap: 12px;
+  }
+  section {
+    padding: 16px;
+  }
+  .grid {
+    grid-template-columns: 25px repeat(16, 1fr);
+    gap: 3px;
+  }
+  .switch button,
+  .tools .switch button {
+    padding: 7px 10px;
+  }
+  .selection,
+  .tools {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .selection b {
+    font-size: 14px;
+  }
+  .selection button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .legend {
+    gap: 9px;
+    font-size: 11px;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .tools > button {
+    padding: 8px 10px;
+  }
+  .bar .sub {
+    font-size: 11px;
+  }
+  .tune p {
+    font-size: 12px;
+  }
+  .empty {
+    white-space: normal;
+    text-align: left;
+  }
+  .divide {
+    margin: 0 2px;
+  }
+}

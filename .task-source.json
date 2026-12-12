@@ -1,0 +1,4285 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "系统与存储",
+  "project_subdirection": "运行态黑盒剖析与原地热修",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "质量保障",
+    "项目维护",
+    "技术讨论",
+    "问题排查与诊断",
+    "部署运维",
+    "泛Agent需求"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "区间、写后摘要和实际多卷操作能承接跨区语义。",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "未验证到违反现行契约的缺陷。",
+      "source_anchors": []
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "调度同时协调冲突、执行位和通知，多个消费者依赖相同裁决。",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py",
+        "rill/tickets.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "现有条件写、等待撤回和保护格调整可独立演进。",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/policy.py",
+        "rill/transfer.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "unsupported",
+      "reason": "仅依赖标准库，当前没有已核实的替代协议或目标版本兼容要求。",
+      "source_anchors": []
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "读回、终态和带流量调参允许独立判定交错顺序。",
+      "source_anchors": [
+        "flow/scenes.py",
+        "flow/load.py",
+        "rill/completions.py"
+      ]
+    },
+    "项目维护": {
+      "status": "supported",
+      "reason": "已提供隔离环境、回执窗口和复原操作，可维护接班处置资料。",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/policy.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "在先冲突和执行位饱和有不同的公平性与并发后果。",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/geometry.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "跨卷和同址负载可以复现等待相似但调档反应不同的现场。",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "flow/watch.py",
+        "flow/load.py"
+      ]
+    },
+    "部署运维": {
+      "status": "supported",
+      "reason": "有非特权容器、实载客户端、在线调档和复原出口。",
+      "source_anchors": [
+        "flow/load.py",
+        "rill/policy.py",
+        "Dockerfile"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "supported",
+      "reason": "按结束位置输出的逐行材料与现场采样可以离线关联。",
+      "source_anchors": [
+        "flow/capture.py",
+        "flow/watch.py"
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "volume",
+      "label": "临时卷",
+      "relations": [
+        "sector"
+      ],
+      "invariants": [
+        "只在当前进程存活"
+      ]
+    },
+    {
+      "id": "sector",
+      "label": "扇区",
+      "relations": [
+        "volume"
+      ],
+      "invariants": [
+        "固定4096字节"
+      ]
+    },
+    {
+      "id": "span",
+      "label": "申请范围",
+      "relations": [
+        "sector"
+      ],
+      "invariants": [
+        "左闭右开"
+      ]
+    },
+    {
+      "id": "cover",
+      "label": "保护格",
+      "relations": [
+        "span"
+      ],
+      "invariants": [
+        "完整覆盖申请"
+      ]
+    },
+    {
+      "id": "profile",
+      "label": "保护代",
+      "relations": [
+        "cover"
+      ],
+      "invariants": [
+        "发布序号递增"
+      ]
+    },
+    {
+      "id": "ticket",
+      "label": "操作票",
+      "relations": [
+        "span"
+      ],
+      "invariants": [
+        "每个实例内唯一"
+      ]
+    },
+    {
+      "id": "slot",
+      "label": "执行位",
+      "relations": [
+        "ticket"
+      ],
+      "invariants": [
+        "同时仅执行一笔"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "回执",
+      "relations": [
+        "ticket"
+      ],
+      "invariants": [
+        "终态不可变"
+      ]
+    },
+    {
+      "id": "cursor",
+      "label": "结束位置",
+      "relations": [
+        "receipt"
+      ],
+      "invariants": [
+        "按完成次序前进"
+      ]
+    },
+    {
+      "id": "instance",
+      "label": "服务实例",
+      "relations": [
+        "volume"
+      ],
+      "invariants": [
+        "重新启动时更新"
+      ]
+    },
+    {
+      "id": "sample",
+      "label": "现场样本",
+      "relations": [
+        "instance"
+      ],
+      "invariants": [
+        "同一次采样只属于一个实例"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "ticket",
+      "states": [
+        "cancelled",
+        "done",
+        "failed",
+        "mismatch",
+        "running",
+        "waiting"
+      ],
+      "transitions": [
+        "waiting->running",
+        "running->done",
+        "running->mismatch",
+        "running->failed",
+        "waiting->cancelled"
+      ],
+      "invariants": [
+        "未启动方可撤回"
+      ]
+    },
+    {
+      "subject": "slot",
+      "states": [
+        "busy",
+        "idle"
+      ],
+      "transitions": [
+        "idle->busy",
+        "busy->idle"
+      ],
+      "invariants": [
+        "工作结束时释放"
+      ]
+    },
+    {
+      "subject": "profile",
+      "states": [
+        "current",
+        "evicted",
+        "previous"
+      ],
+      "transitions": [
+        "current->previous",
+        "previous->evicted"
+      ],
+      "invariants": [
+        "复原为新代"
+      ]
+    },
+    {
+      "subject": "receipt",
+      "states": [
+        "evicted",
+        "retained"
+      ],
+      "transitions": [
+        "retained->evicted"
+      ],
+      "invariants": [
+        "按结束顺序淘汰"
+      ]
+    },
+    {
+      "subject": "volume",
+      "states": [
+        "closed",
+        "created",
+        "seeded",
+        "serving"
+      ],
+      "transitions": [
+        "created->seeded",
+        "seeded->serving",
+        "serving->closed"
+      ],
+      "invariants": [
+        "工作线程退出后关卷"
+      ]
+    },
+    {
+      "subject": "cursor",
+      "states": [
+        "current",
+        "expired",
+        "readable"
+      ],
+      "transitions": [
+        "current->readable",
+        "readable->current",
+        "readable->expired"
+      ],
+      "invariants": [
+        "不可跨实例"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "申请区间",
+      "occupied_by": [
+        "span"
+      ],
+      "available": true
+    },
+    {
+      "family": "逐区读像",
+      "occupied_by": [
+        "image"
+      ],
+      "available": true
+    },
+    {
+      "family": "定值写入",
+      "occupied_by": [
+        "fill"
+      ],
+      "available": true
+    },
+    {
+      "family": "异或掩码",
+      "occupied_by": [
+        "mask"
+      ],
+      "available": true
+    },
+    {
+      "family": "写入前提",
+      "occupied_by": [
+        "match"
+      ],
+      "available": true
+    },
+    {
+      "family": "冲突次序",
+      "occupied_by": [
+        "barrier"
+      ],
+      "available": true
+    },
+    {
+      "family": "执行位",
+      "occupied_by": [
+        "slots"
+      ],
+      "available": true
+    },
+    {
+      "family": "等候时限",
+      "occupied_by": [
+        "poll"
+      ],
+      "available": true
+    },
+    {
+      "family": "排队撤回",
+      "occupied_by": [
+        "cancel"
+      ],
+      "available": true
+    },
+    {
+      "family": "保护代",
+      "occupied_by": [
+        "switch"
+      ],
+      "available": true
+    },
+    {
+      "family": "复原基代",
+      "occupied_by": [
+        "restore"
+      ],
+      "available": true
+    },
+    {
+      "family": "并发负载",
+      "occupied_by": [
+        "burst"
+      ],
+      "available": true
+    },
+    {
+      "family": "进程采样",
+      "occupied_by": [
+        "sample"
+      ],
+      "available": true
+    },
+    {
+      "family": "回执窗口",
+      "occupied_by": [
+        "window"
+      ],
+      "available": true
+    },
+    {
+      "family": "提取边界",
+      "occupied_by": [
+        "export"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "span",
+      "anchor": "rill/geometry.py cover",
+      "entry": "read",
+      "distinct_outcome": "实际起止和保护端点",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "image",
+      "anchor": "rill/media.py read",
+      "entry": "read",
+      "distinct_outcome": "首字节序列与段摘要",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "fill",
+      "anchor": "rill/transfer.py execute",
+      "entry": "fill",
+      "distinct_outcome": "填充后的读回",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "mask",
+      "anchor": "rill/transfer.py execute",
+      "entry": "xor",
+      "distinct_outcome": "前后摘要链",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "match",
+      "anchor": "rill/transfer.py execute",
+      "entry": "conditional",
+      "distinct_outcome": "不匹配回执",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "barrier",
+      "anchor": "rill/arbitration.py blockers",
+      "entry": "contention",
+      "distinct_outcome": "阻塞票号",
+      "mechanism": "ranking_reorder"
+    },
+    {
+      "id": "slots",
+      "anchor": "rill/coordinator.py _serve",
+      "entry": "contention",
+      "distinct_outcome": "运行数与无冲突等待",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "poll",
+      "anchor": "rill/coordinator.py inspect",
+      "entry": "inspect",
+      "distinct_outcome": "进度和后续终态",
+      "mechanism": "time_semantics"
+    },
+    {
+      "id": "cancel",
+      "anchor": "rill/coordinator.py withdraw",
+      "entry": "withdraw",
+      "distinct_outcome": "撤回回执或冲突",
+      "mechanism": "state_machine"
+    },
+    {
+      "id": "switch",
+      "anchor": "rill/policy.py change",
+      "entry": "tune",
+      "distinct_outcome": "代号和在途票清单",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "restore",
+      "anchor": "rill/policy.py change",
+      "entry": "undo",
+      "distinct_outcome": "前后历史项",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "burst",
+      "anchor": "flow/load.py wave",
+      "entry": "traffic",
+      "distinct_outcome": "每秒操作数和客户端尾延迟",
+      "mechanism": "capacity"
+    },
+    {
+      "id": "sample",
+      "anchor": "rill/process.py sample",
+      "entry": "watch",
+      "distinct_outcome": "进程计数和活跃范围",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "window",
+      "anchor": "rill/archive.py page",
+      "entry": "history",
+      "distinct_outcome": "窗口起点和下一位置",
+      "mechanism": "export_freeze"
+    },
+    {
+      "id": "export",
+      "anchor": "flow/capture.py capture",
+      "entry": "history",
+      "distinct_outcome": "最终边界与行位置",
+      "mechanism": "snapshot_consistency"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "read",
+      "description": "格宽可超过申请，读像仍须精确",
+      "observable_failure": "读入相邻扇区"
+    },
+    {
+      "workflow_id": "fill",
+      "description": "多区写入期间读者需等待",
+      "observable_failure": "读者看见半段变更"
+    },
+    {
+      "workflow_id": "xor",
+      "description": "原值影响后一次结果",
+      "observable_failure": "同值异或后未恢复"
+    },
+    {
+      "workflow_id": "conditional",
+      "description": "排队后原值可能改变",
+      "observable_failure": "旧条件覆盖了新数据"
+    },
+    {
+      "workflow_id": "contention",
+      "description": "早到写与不相关访问的次序",
+      "observable_failure": "远端无故被阻塞"
+    },
+    {
+      "workflow_id": "inspect",
+      "description": "等候时间独立于操作寿命",
+      "observable_failure": "短等候误终止在途票"
+    },
+    {
+      "workflow_id": "withdraw",
+      "description": "撤回与启动竞合",
+      "observable_failure": "同票既运行又标为撤回"
+    },
+    {
+      "workflow_id": "tune",
+      "description": "新旧保护范围并存",
+      "observable_failure": "原代排队者被重新解释"
+    },
+    {
+      "workflow_id": "undo",
+      "description": "恢复宽度仍保持代号前进",
+      "observable_failure": "历史发布覆盖新代"
+    },
+    {
+      "workflow_id": "traffic",
+      "description": "端到端等待包含实际工作",
+      "observable_failure": "把排队时间当作总耗时"
+    },
+    {
+      "workflow_id": "watch",
+      "description": "进程与票号的作用域",
+      "observable_failure": "换进程后仍把票号拼接"
+    },
+    {
+      "workflow_id": "history",
+      "description": "留存滚动与提取边界并存",
+      "observable_failure": "把缺口误当空页"
+    }
+  ],
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {
+      "功能开发": 15,
+      "代码重构": 15,
+      "功能优化": 15,
+      "质量保障": 15,
+      "项目维护": 15,
+      "技术讨论": 15,
+      "问题排查与诊断": 15,
+      "部署运维": 15,
+      "泛Agent需求": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "prompt_anchors": [
+    {
+      "id": "01-span",
+      "task_type": "功能开发",
+      "capability_family": "申请区间",
+      "subject": "越界申请的截断边界",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ],
+      "extension_seam_id": "span"
+    },
+    {
+      "id": "01-image",
+      "task_type": "功能开发",
+      "capability_family": "逐区读像",
+      "subject": "两卷相同编号的读像身份",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ],
+      "extension_seam_id": "image"
+    },
+    {
+      "id": "01-fill",
+      "task_type": "功能开发",
+      "capability_family": "定值写入",
+      "subject": "目标段替换后的邻区隔离",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ],
+      "extension_seam_id": "fill"
+    },
+    {
+      "id": "01-mask",
+      "task_type": "功能开发",
+      "capability_family": "异或掩码",
+      "subject": "掩码与原值的联合变换",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ],
+      "extension_seam_id": "mask"
+    },
+    {
+      "id": "01-match",
+      "task_type": "功能开发",
+      "capability_family": "写入前提",
+      "subject": "整段前提是否仍成立",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ],
+      "extension_seam_id": "match"
+    },
+    {
+      "id": "01-barrier",
+      "task_type": "功能开发",
+      "capability_family": "冲突次序",
+      "subject": "间接等待经过的桥接范围",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ],
+      "extension_seam_id": "barrier"
+    },
+    {
+      "id": "01-slots",
+      "task_type": "功能开发",
+      "capability_family": "执行位",
+      "subject": "跨卷共享的工作容量",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ],
+      "extension_seam_id": "slots"
+    },
+    {
+      "id": "01-poll",
+      "task_type": "功能开发",
+      "capability_family": "等候时限",
+      "subject": "未结束票的进度解释",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ],
+      "extension_seam_id": "poll"
+    },
+    {
+      "id": "01-cancel",
+      "task_type": "功能开发",
+      "capability_family": "排队撤回",
+      "subject": "尚未启动的写意图",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "extension_seam_id": "cancel"
+    },
+    {
+      "id": "01-switch",
+      "task_type": "功能开发",
+      "capability_family": "保护代",
+      "subject": "新旧申请的保护边界",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ],
+      "extension_seam_id": "switch"
+    },
+    {
+      "id": "01-restore",
+      "task_type": "功能开发",
+      "capability_family": "复原基代",
+      "subject": "相邻历史代关系",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ],
+      "extension_seam_id": "restore"
+    },
+    {
+      "id": "01-burst",
+      "task_type": "功能开发",
+      "capability_family": "并发负载",
+      "subject": "多路操作形成的压力背景",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ],
+      "extension_seam_id": "burst"
+    },
+    {
+      "id": "01-sample",
+      "task_type": "功能开发",
+      "capability_family": "进程采样",
+      "subject": "同一实例的作用域",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ],
+      "extension_seam_id": "sample"
+    },
+    {
+      "id": "01-window",
+      "task_type": "功能开发",
+      "capability_family": "回执窗口",
+      "subject": "终态的顺序与缺口",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ],
+      "extension_seam_id": "window"
+    },
+    {
+      "id": "01-export",
+      "task_type": "功能开发",
+      "capability_family": "提取边界",
+      "subject": "采样边界之后的新完成",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ],
+      "extension_seam_id": "export"
+    },
+    {
+      "id": "03-span",
+      "task_type": "代码重构",
+      "capability_family": "申请区间",
+      "subject": "范围校验与向外覆盖的边界",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "03-image",
+      "task_type": "代码重构",
+      "capability_family": "逐区读像",
+      "subject": "块读取和聚合摘要的归属",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "03-fill",
+      "task_type": "代码重构",
+      "capability_family": "定值写入",
+      "subject": "变换和设备写入的分工",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "03-mask",
+      "task_type": "代码重构",
+      "capability_family": "异或掩码",
+      "subject": "逐块变换与进度发布的交接",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "03-match",
+      "task_type": "代码重构",
+      "capability_family": "写入前提",
+      "subject": "输入摘要格式与执行时判定",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "03-barrier",
+      "task_type": "代码重构",
+      "capability_family": "冲突次序",
+      "subject": "可运行裁决与队列变更的分离",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "03-slots",
+      "task_type": "代码重构",
+      "capability_family": "执行位",
+      "subject": "执行位分配与工作线程退出",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "03-poll",
+      "task_type": "代码重构",
+      "capability_family": "等候时限",
+      "subject": "对象存活和等待通知",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "03-cancel",
+      "task_type": "代码重构",
+      "capability_family": "排队撤回",
+      "subject": "撤回与完成记录之间的所有权",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "03-switch",
+      "task_type": "代码重构",
+      "capability_family": "保护代",
+      "subject": "格宽发布与受理序号交点",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "03-restore",
+      "task_type": "代码重构",
+      "capability_family": "复原基代",
+      "subject": "历史选择与新代发布",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "03-burst",
+      "task_type": "代码重构",
+      "capability_family": "并发负载",
+      "subject": "负载产生与统计窗口",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "03-sample",
+      "task_type": "代码重构",
+      "capability_family": "进程采样",
+      "subject": "进程计数与现场采样的分界",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "03-window",
+      "task_type": "代码重构",
+      "capability_family": "回执窗口",
+      "subject": "游标验证和终态保留",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "03-export",
+      "task_type": "代码重构",
+      "capability_family": "提取边界",
+      "subject": "分页消费与输出封口",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "04-span",
+      "task_type": "功能优化",
+      "capability_family": "申请区间",
+      "subject": "卷末选区调整",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "04-image",
+      "task_type": "功能优化",
+      "capability_family": "逐区读像",
+      "subject": "逐区首字节核对",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "04-fill",
+      "task_type": "功能优化",
+      "capability_family": "定值写入",
+      "subject": "整段定值覆盖反馈",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "04-mask",
+      "task_type": "功能优化",
+      "capability_family": "异或掩码",
+      "subject": "连续异或写的在途进度",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "04-match",
+      "task_type": "功能优化",
+      "capability_family": "写入前提",
+      "subject": "摘要不符时的结果利用",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "04-barrier",
+      "task_type": "功能优化",
+      "capability_family": "冲突次序",
+      "subject": "早到申请的阻塞传递",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "04-slots",
+      "task_type": "功能优化",
+      "capability_family": "执行位",
+      "subject": "繁忙时异卷机会",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "04-poll",
+      "task_type": "功能优化",
+      "capability_family": "等候时限",
+      "subject": "等候超时后的再查",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "04-cancel",
+      "task_type": "功能优化",
+      "capability_family": "排队撤回",
+      "subject": "启动临界点的撤回体验",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "04-switch",
+      "task_type": "功能优化",
+      "capability_family": "保护代",
+      "subject": "排队期间调档行为",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "04-restore",
+      "task_type": "功能优化",
+      "capability_family": "复原基代",
+      "subject": "连续复原的目标确认",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "04-burst",
+      "task_type": "功能优化",
+      "capability_family": "并发负载",
+      "subject": "近邻写操作的压力复现",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "04-sample",
+      "task_type": "功能优化",
+      "capability_family": "进程采样",
+      "subject": "运行期间的现场对读",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "04-window",
+      "task_type": "功能优化",
+      "capability_family": "回执窗口",
+      "subject": "回执滑窗接读",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "04-export",
+      "task_type": "功能优化",
+      "capability_family": "提取边界",
+      "subject": "多页采集时的缺口提示",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "06-span",
+      "task_type": "质量保障",
+      "capability_family": "申请区间",
+      "subject": "末扇区内外边界",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "06-image",
+      "task_type": "质量保障",
+      "capability_family": "逐区读像",
+      "subject": "双卷初值差异",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "06-fill",
+      "task_type": "质量保障",
+      "capability_family": "定值写入",
+      "subject": "跨格填充后相邻读回",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "06-mask",
+      "task_type": "质量保障",
+      "capability_family": "异或掩码",
+      "subject": "重复掩码配对",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "06-match",
+      "task_type": "质量保障",
+      "capability_family": "写入前提",
+      "subject": "陈旧条件的零写核对",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "06-barrier",
+      "task_type": "质量保障",
+      "capability_family": "冲突次序",
+      "subject": "相交读写的次序判据",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "06-slots",
+      "task_type": "质量保障",
+      "capability_family": "执行位",
+      "subject": "四执行位饱和的并行判据",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "06-poll",
+      "task_type": "质量保障",
+      "capability_family": "等候时限",
+      "subject": "短等候后终态一致",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "06-cancel",
+      "task_type": "质量保障",
+      "capability_family": "排队撤回",
+      "subject": "撤回竞态单一结局",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "06-switch",
+      "task_type": "质量保障",
+      "capability_family": "保护代",
+      "subject": "跨代冲突互斥",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "06-restore",
+      "task_type": "质量保障",
+      "capability_family": "复原基代",
+      "subject": "复原时的过期基代",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "06-burst",
+      "task_type": "质量保障",
+      "capability_family": "并发负载",
+      "subject": "三类布局下完成率",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "06-sample",
+      "task_type": "质量保障",
+      "capability_family": "进程采样",
+      "subject": "服务实例连续性",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "06-window",
+      "task_type": "质量保障",
+      "capability_family": "回执窗口",
+      "subject": "超过保留数量的断点",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "06-export",
+      "task_type": "质量保障",
+      "capability_family": "提取边界",
+      "subject": "提取期间的新结束票隔离",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "07-span",
+      "task_type": "项目维护",
+      "capability_family": "申请区间",
+      "subject": "半开端点与界面选区说明",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "07-image",
+      "task_type": "项目维护",
+      "capability_family": "逐区读像",
+      "subject": "初始卷读回样例",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "07-fill",
+      "task_type": "项目维护",
+      "capability_family": "定值写入",
+      "subject": "值域错误处置",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "07-mask",
+      "task_type": "项目维护",
+      "capability_family": "异或掩码",
+      "subject": "重复异或的恢复前提",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "07-match",
+      "task_type": "项目维护",
+      "capability_family": "写入前提",
+      "subject": "条件失配接班含义",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "07-barrier",
+      "task_type": "项目维护",
+      "capability_family": "冲突次序",
+      "subject": "依赖票含义",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "07-slots",
+      "task_type": "项目维护",
+      "capability_family": "执行位",
+      "subject": "无直接冲突仍等待的解释",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "07-poll",
+      "task_type": "项目维护",
+      "capability_family": "等候时限",
+      "subject": "等候与放弃的区别",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "07-cancel",
+      "task_type": "项目维护",
+      "capability_family": "排队撤回",
+      "subject": "拒绝撤回后的操作指引",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "07-switch",
+      "task_type": "项目维护",
+      "capability_family": "保护代",
+      "subject": "代际回执解读",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "07-restore",
+      "task_type": "项目维护",
+      "capability_family": "复原基代",
+      "subject": "回到上一格宽的范围",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "07-burst",
+      "task_type": "项目维护",
+      "capability_family": "并发负载",
+      "subject": "四路负载使用说明",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "07-sample",
+      "task_type": "项目维护",
+      "capability_family": "进程采样",
+      "subject": "进程计数的解释限度",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "07-window",
+      "task_type": "项目维护",
+      "capability_family": "回执窗口",
+      "subject": "结束游标与受理号区别",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "07-export",
+      "task_type": "项目维护",
+      "capability_family": "提取边界",
+      "subject": "缺末行导出识别",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "08-span",
+      "task_type": "技术讨论",
+      "capability_family": "申请区间",
+      "subject": "粗格放大边界",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "08-image",
+      "task_type": "技术讨论",
+      "capability_family": "逐区读像",
+      "subject": "整段读取的可见时刻",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "08-fill",
+      "task_type": "技术讨论",
+      "capability_family": "定值写入",
+      "subject": "单写独占代价",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "08-mask",
+      "task_type": "技术讨论",
+      "capability_family": "异或掩码",
+      "subject": "读改写的隔离时长",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "08-match",
+      "task_type": "技术讨论",
+      "capability_family": "写入前提",
+      "subject": "验证时点与并发性",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "08-barrier",
+      "task_type": "技术讨论",
+      "capability_family": "冲突次序",
+      "subject": "在先等待的公平性",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "08-slots",
+      "task_type": "技术讨论",
+      "capability_family": "执行位",
+      "subject": "共享容量与卷间干扰",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "08-poll",
+      "task_type": "技术讨论",
+      "capability_family": "等候时限",
+      "subject": "短轮询观察偏差",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "08-cancel",
+      "task_type": "技术讨论",
+      "capability_family": "排队撤回",
+      "subject": "撤回何时不可逆",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "08-switch",
+      "task_type": "技术讨论",
+      "capability_family": "保护代",
+      "subject": "热调生效时点",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "08-restore",
+      "task_type": "技术讨论",
+      "capability_family": "复原基代",
+      "subject": "复原和回滚字节的区别",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "08-burst",
+      "task_type": "技术讨论",
+      "capability_family": "并发负载",
+      "subject": "闭环吞吐与尾延迟",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "08-sample",
+      "task_type": "技术讨论",
+      "capability_family": "进程采样",
+      "subject": "采样成本与完整性",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "08-window",
+      "task_type": "技术讨论",
+      "capability_family": "回执窗口",
+      "subject": "有界历史与可追溯范围",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "08-export",
+      "task_type": "技术讨论",
+      "capability_family": "提取边界",
+      "subject": "固定边界和追赶读取",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "09-span",
+      "task_type": "问题排查与诊断",
+      "capability_family": "申请区间",
+      "subject": "相邻范围看似不交叠",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "09-image",
+      "task_type": "问题排查与诊断",
+      "capability_family": "逐区读像",
+      "subject": "相同区号异卷摘要不同",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "09-fill",
+      "task_type": "问题排查与诊断",
+      "capability_family": "定值写入",
+      "subject": "读者在写后才看到变化",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "09-mask",
+      "task_type": "问题排查与诊断",
+      "capability_family": "异或掩码",
+      "subject": "两次异或后原值重现",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "09-match",
+      "task_type": "问题排查与诊断",
+      "capability_family": "写入前提",
+      "subject": "排队后前提失效",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "09-barrier",
+      "task_type": "问题排查与诊断",
+      "capability_family": "冲突次序",
+      "subject": "间接等待链来源",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "09-slots",
+      "task_type": "问题排查与诊断",
+      "capability_family": "执行位",
+      "subject": "无阻塞票的长等待",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "09-poll",
+      "task_type": "问题排查与诊断",
+      "capability_family": "等候时限",
+      "subject": "短等候回执仍未结束",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "09-cancel",
+      "task_type": "问题排查与诊断",
+      "capability_family": "排队撤回",
+      "subject": "撤回被拒时的实际进度",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "09-switch",
+      "task_type": "问题排查与诊断",
+      "capability_family": "保护代",
+      "subject": "换档后旧票仍慢",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "09-restore",
+      "task_type": "问题排查与诊断",
+      "capability_family": "复原基代",
+      "subject": "复原后代号前进",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "09-burst",
+      "task_type": "问题排查与诊断",
+      "capability_family": "并发负载",
+      "subject": "同址与近邻尾延迟相仿",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "09-sample",
+      "task_type": "问题排查与诊断",
+      "capability_family": "进程采样",
+      "subject": "峰值计数和当前负载区别",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "09-window",
+      "task_type": "问题排查与诊断",
+      "capability_family": "回执窗口",
+      "subject": "相同票号的实例冲突",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "09-export",
+      "task_type": "问题排查与诊断",
+      "capability_family": "提取边界",
+      "subject": "采集未到末位的原因",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "10-span",
+      "task_type": "部署运维",
+      "capability_family": "申请区间",
+      "subject": "挂载临时卷边界确认",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "10-image",
+      "task_type": "部署运维",
+      "capability_family": "逐区读像",
+      "subject": "新实例种子核对",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "10-fill",
+      "task_type": "部署运维",
+      "capability_family": "定值写入",
+      "subject": "介质写后可读性",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "10-mask",
+      "task_type": "部署运维",
+      "capability_family": "异或掩码",
+      "subject": "受限环境下读改写完整性",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "10-match",
+      "task_type": "部署运维",
+      "capability_family": "写入前提",
+      "subject": "带流量改写的上线前提",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "10-barrier",
+      "task_type": "部署运维",
+      "capability_family": "冲突次序",
+      "subject": "保护范围过宽的运行影响",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "10-slots",
+      "task_type": "部署运维",
+      "capability_family": "执行位",
+      "subject": "资源饱和时的受理能力",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "10-poll",
+      "task_type": "部署运维",
+      "capability_family": "等候时限",
+      "subject": "客户端超时裕度",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "10-cancel",
+      "task_type": "部署运维",
+      "capability_family": "排队撤回",
+      "subject": "带载撤回的安全边界",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "10-switch",
+      "task_type": "部署运维",
+      "capability_family": "保护代",
+      "subject": "在线发布窗口",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "10-restore",
+      "task_type": "部署运维",
+      "capability_family": "复原基代",
+      "subject": "复原前提失效时的处置",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "10-burst",
+      "task_type": "部署运维",
+      "capability_family": "并发负载",
+      "subject": "受限实例稳定吞吐",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "10-sample",
+      "task_type": "部署运维",
+      "capability_family": "进程采样",
+      "subject": "运行实例存续验证",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "10-window",
+      "task_type": "部署运维",
+      "capability_family": "回执窗口",
+      "subject": "换实例后的续读判断",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "10-export",
+      "task_type": "部署运维",
+      "capability_family": "提取边界",
+      "subject": "交接采集可用范围",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "11-span",
+      "task_type": "泛Agent需求",
+      "capability_family": "申请区间",
+      "subject": "选区与保护区间配对",
+      "state": "卷尾和格边共存",
+      "invariant": "原区间限于卷内",
+      "observable": "实际起止和保护端点",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/geometry.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "cover",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "11-image",
+      "task_type": "泛Agent需求",
+      "capability_family": "逐区读像",
+      "subject": "首字节与摘要归档",
+      "state": "多扇区读取",
+      "invariant": "摘要按物理顺序",
+      "observable": "首字节序列与段摘要",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "rill/media.py",
+        "rill/transfer.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/media.py",
+          "rill/transfer.py"
+        ],
+        "functions": [
+          "read",
+          "digest"
+        ]
+      },
+      "workflow_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "11-fill",
+      "task_type": "泛Agent需求",
+      "capability_family": "定值写入",
+      "subject": "覆盖后的扇区范围提取",
+      "state": "覆盖部分卷",
+      "invariant": "相邻内容保持",
+      "observable": "填充后的读回",
+      "primary_mechanism": "concurrency",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/media.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/media.py"
+        ],
+        "functions": [
+          "execute",
+          "write"
+        ]
+      },
+      "workflow_ids": [
+        "fill"
+      ]
+    },
+    {
+      "id": "11-mask",
+      "task_type": "泛Agent需求",
+      "capability_family": "异或掩码",
+      "subject": "同段掩码链还原",
+      "state": "同段重复执行",
+      "invariant": "按在先结果再次变换",
+      "observable": "前后摘要链",
+      "primary_mechanism": "resource_lifecycle",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "execute",
+          "_serve"
+        ]
+      },
+      "workflow_ids": [
+        "xor"
+      ]
+    },
+    {
+      "id": "11-match",
+      "task_type": "泛Agent需求",
+      "capability_family": "写入前提",
+      "subject": "失配样本归类",
+      "state": "在途前值变化",
+      "invariant": "条件不符整段无写",
+      "observable": "不匹配回执",
+      "primary_mechanism": "policy_rules",
+      "source_anchors": [
+        "rill/transfer.py",
+        "rill/validation.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/transfer.py",
+          "rill/validation.py"
+        ],
+        "functions": [
+          "execute",
+          "parse"
+        ]
+      },
+      "workflow_ids": [
+        "conditional"
+      ]
+    },
+    {
+      "id": "11-barrier",
+      "task_type": "泛Agent需求",
+      "capability_family": "冲突次序",
+      "subject": "阻塞关系时序整理",
+      "state": "前方存在等待写",
+      "invariant": "相交后到者不能抢先",
+      "observable": "阻塞票号",
+      "primary_mechanism": "ranking_reorder",
+      "source_anchors": [
+        "rill/arbitration.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/arbitration.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "blockers",
+          "eligible"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "11-slots",
+      "task_type": "泛Agent需求",
+      "capability_family": "执行位",
+      "subject": "工作位使用片段",
+      "state": "异卷抢占执行资源",
+      "invariant": "并发上限四笔",
+      "observable": "运行数与无冲突等待",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/arbitration.py"
+        ],
+        "functions": [
+          "_serve",
+          "view"
+        ]
+      },
+      "workflow_ids": [
+        "contention"
+      ]
+    },
+    {
+      "id": "11-poll",
+      "task_type": "泛Agent需求",
+      "capability_family": "等候时限",
+      "subject": "等待与执行耗时分段",
+      "state": "工作尚未完成",
+      "invariant": "短等候不撤票",
+      "observable": "进度和后续终态",
+      "primary_mechanism": "time_semantics",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/tickets.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/tickets.py"
+        ],
+        "functions": [
+          "inspect",
+          "receipt"
+        ]
+      },
+      "workflow_ids": [
+        "inspect"
+      ]
+    },
+    {
+      "id": "11-cancel",
+      "task_type": "泛Agent需求",
+      "capability_family": "排队撤回",
+      "subject": "已撤回操作排除",
+      "state": "在途状态竞争",
+      "invariant": "启动后拒绝",
+      "observable": "撤回回执或冲突",
+      "primary_mechanism": "state_machine",
+      "source_anchors": [
+        "rill/coordinator.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/coordinator.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "withdraw",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "withdraw"
+      ]
+    },
+    {
+      "id": "11-switch",
+      "task_type": "泛Agent需求",
+      "capability_family": "保护代",
+      "subject": "按代归组受理票",
+      "state": "格宽切换跨越旧票",
+      "invariant": "受理代固定",
+      "observable": "代号和在途票清单",
+      "primary_mechanism": "versioning_audit",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "tune"
+      ]
+    },
+    {
+      "id": "11-restore",
+      "task_type": "泛Agent需求",
+      "capability_family": "复原基代",
+      "subject": "复原来源对应",
+      "state": "已有历史",
+      "invariant": "前一宽度以新代生效",
+      "observable": "前后历史项",
+      "primary_mechanism": "recovery_rollback",
+      "source_anchors": [
+        "rill/policy.py",
+        "rill/coordinator.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/policy.py",
+          "rill/coordinator.py"
+        ],
+        "functions": [
+          "change",
+          "tune"
+        ]
+      },
+      "workflow_ids": [
+        "undo"
+      ]
+    },
+    {
+      "id": "11-burst",
+      "task_type": "泛Agent需求",
+      "capability_family": "并发负载",
+      "subject": "客户端回执和实际完成配对",
+      "state": "近邻和同址",
+      "invariant": "完成数按终态统计",
+      "observable": "每秒操作数和客户端尾延迟",
+      "primary_mechanism": "capacity",
+      "source_anchors": [
+        "flow/load.py",
+        "flow/client.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/load.py",
+          "flow/client.py"
+        ],
+        "functions": [
+          "wave",
+          "summary"
+        ]
+      },
+      "workflow_ids": [
+        "traffic"
+      ]
+    },
+    {
+      "id": "11-sample",
+      "task_type": "泛Agent需求",
+      "capability_family": "进程采样",
+      "subject": "按实例对齐采样",
+      "state": "混合运行与排队",
+      "invariant": "样本同属一个实例",
+      "observable": "进程计数和活跃范围",
+      "primary_mechanism": "lineage",
+      "source_anchors": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/process.py",
+          "flow/watch.py"
+        ],
+        "functions": [
+          "sample",
+          "observe"
+        ]
+      },
+      "workflow_ids": [
+        "watch"
+      ]
+    },
+    {
+      "id": "11-window",
+      "task_type": "泛Agent需求",
+      "capability_family": "回执窗口",
+      "subject": "逆序完成票序号核对",
+      "state": "完成顺序逆转",
+      "invariant": "游标按结束顺序",
+      "observable": "窗口起点和下一位置",
+      "primary_mechanism": "export_freeze",
+      "source_anchors": [
+        "rill/archive.py",
+        "rill/completions.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "rill/archive.py",
+          "rill/completions.py"
+        ],
+        "functions": [
+          "page",
+          "record"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    },
+    {
+      "id": "11-export",
+      "task_type": "泛Agent需求",
+      "capability_family": "提取边界",
+      "subject": "截断材料覆盖判断",
+      "state": "提取时又有新完成",
+      "invariant": "只到采样时末位",
+      "observable": "最终边界与行位置",
+      "primary_mechanism": "snapshot_consistency",
+      "source_anchors": [
+        "flow/capture.py",
+        "rill/archive.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "flow/capture.py",
+          "rill/archive.py"
+        ],
+        "functions": [
+          "capture",
+          "page"
+        ]
+      },
+      "workflow_ids": [
+        "history"
+      ]
+    }
+  ]
+}

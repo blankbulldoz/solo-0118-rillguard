@@ -1,0 +1,367 @@
+{
+  "name": "Rillguard",
+  "language": "Python + HTML",
+  "project_shape": "fullstack",
+  "description": "并发扇区读写和在线保护格调节",
+  "modules": [
+    {
+      "id": "http",
+      "name": "HTTP 边界",
+      "paths": [
+        "rill/httpd.py",
+        "rill/routes.py",
+        "serve.py"
+      ],
+      "responsibility": "页面资源与请求响应"
+    },
+    {
+      "id": "geometry",
+      "name": "申请语义",
+      "paths": [
+        "rill/geometry.py",
+        "rill/validation.py"
+      ],
+      "responsibility": "半开范围和条件参数"
+    },
+    {
+      "id": "queue",
+      "name": "调度",
+      "paths": [
+        "rill/coordinator.py",
+        "rill/arbitration.py"
+      ],
+      "responsibility": "排队次序、冲突与执行位"
+    },
+    {
+      "id": "media",
+      "name": "临时卷",
+      "paths": [
+        "rill/media.py"
+      ],
+      "responsibility": "卷描述符与定长扇区"
+    },
+    {
+      "id": "transfer",
+      "name": "数据变换",
+      "paths": [
+        "rill/transfer.py"
+      ],
+      "responsibility": "前置摘要与逐区结果"
+    },
+    {
+      "id": "policy",
+      "name": "运行档",
+      "paths": [
+        "rill/policy.py"
+      ],
+      "responsibility": "格宽与历史代号"
+    },
+    {
+      "id": "record",
+      "name": "回执",
+      "paths": [
+        "rill/tickets.py",
+        "rill/completions.py",
+        "rill/archive.py"
+      ],
+      "responsibility": "票据、计时和结束顺序"
+    },
+    {
+      "id": "observe",
+      "name": "进程采集",
+      "paths": [
+        "rill/process.py",
+        "flow/watch.py"
+      ],
+      "responsibility": "实例、资源和现场采样"
+    },
+    {
+      "id": "client",
+      "name": "负载和提取",
+      "paths": [
+        "flow/client.py",
+        "flow/load.py",
+        "flow/capture.py",
+        "flow/scenes.py",
+        "flow/demo.py"
+      ],
+      "responsibility": "端到端时延与导出边界"
+    },
+    {
+      "id": "web",
+      "name": "中文操作面",
+      "paths": [
+        "web/index.html",
+        "web/app.js",
+        "web/grid.js",
+        "web/activity.js",
+        "web/profile.js",
+        "web/details.js",
+        "web/burst.js",
+        "web/common.js",
+        "web/compose.js",
+        "web/base.css",
+        "web/surface.css"
+      ],
+      "responsibility": "选区、进度及发起操作"
+    }
+  ],
+  "workflows": [
+    {
+      "id": "read",
+      "name": "读取指定范围",
+      "entry": "/rill/submit read",
+      "module_ids": [
+        "http",
+        "geometry",
+        "queue",
+        "media",
+        "transfer",
+        "record"
+      ],
+      "steps": [
+        "读取指定范围",
+        "格宽可超过申请，读像仍须精确",
+        "取得真实首字节和摘要"
+      ],
+      "success": "取得真实首字节和摘要",
+      "failure": "越过卷末拒绝",
+      "verification": "python3 -m flow.demo read"
+    },
+    {
+      "id": "fill",
+      "name": "填充扇区",
+      "entry": "/rill/submit fill",
+      "module_ids": [
+        "http",
+        "geometry",
+        "queue",
+        "media",
+        "transfer",
+        "record"
+      ],
+      "steps": [
+        "填充扇区",
+        "多区写入期间读者需等待",
+        "写后逐区均为指定字节"
+      ],
+      "success": "写后逐区均为指定字节",
+      "failure": "字节超界拒绝",
+      "verification": "python3 -m flow.demo fill"
+    },
+    {
+      "id": "xor",
+      "name": "掩码改写",
+      "entry": "/rill/submit xor",
+      "module_ids": [
+        "http",
+        "queue",
+        "media",
+        "transfer",
+        "record"
+      ],
+      "steps": [
+        "掩码改写",
+        "原值影响后一次结果",
+        "两次同掩码还原"
+      ],
+      "success": "两次同掩码还原",
+      "failure": "卷名错误拒绝",
+      "verification": "python3 -m flow.demo xor"
+    },
+    {
+      "id": "conditional",
+      "name": "按摘要覆盖",
+      "entry": "/rill/submit expected",
+      "module_ids": [
+        "http",
+        "geometry",
+        "queue",
+        "transfer",
+        "media",
+        "record"
+      ],
+      "steps": [
+        "按摘要覆盖",
+        "排队后原值可能改变",
+        "前置成立写入"
+      ],
+      "success": "前置成立写入",
+      "failure": "摘要过期整段不动",
+      "verification": "python3 -m flow.demo conditional"
+    },
+    {
+      "id": "contention",
+      "name": "并发相交访问",
+      "entry": "/rill/view",
+      "module_ids": [
+        "http",
+        "queue",
+        "geometry",
+        "record",
+        "observe"
+      ],
+      "steps": [
+        "并发相交访问",
+        "早到写与不相关访问的次序",
+        "冲突等待，异卷可并发"
+      ],
+      "success": "冲突等待，异卷可并发",
+      "failure": "执行位用尽时无法马上启动",
+      "verification": "python3 -m flow.demo contention"
+    },
+    {
+      "id": "inspect",
+      "name": "限时等候",
+      "entry": "/rill/inspect",
+      "module_ids": [
+        "http",
+        "queue",
+        "record",
+        "client"
+      ],
+      "steps": [
+        "限时等候",
+        "等候时间独立于操作寿命",
+        "取得终态或当前进度"
+      ],
+      "success": "取得终态或当前进度",
+      "failure": "不存在的票号拒绝",
+      "verification": "python3 -m flow.demo inspect"
+    },
+    {
+      "id": "withdraw",
+      "name": "撤回等待操作",
+      "entry": "/rill/withdraw",
+      "module_ids": [
+        "http",
+        "queue",
+        "record",
+        "client"
+      ],
+      "steps": [
+        "撤回等待操作",
+        "撤回与启动竞合",
+        "移除未运行者并通知"
+      ],
+      "success": "移除未运行者并通知",
+      "failure": "在执行时拒绝撤回",
+      "verification": "python3 -m flow.demo withdraw"
+    },
+    {
+      "id": "tune",
+      "name": "在线调整保护格",
+      "entry": "/rill/tune",
+      "module_ids": [
+        "http",
+        "queue",
+        "policy",
+        "geometry",
+        "record"
+      ],
+      "steps": [
+        "在线调整保护格",
+        "新旧保护范围并存",
+        "新代连同在途票返回"
+      ],
+      "success": "新代连同在途票返回",
+      "failure": "基代过时拒绝",
+      "verification": "python3 -m flow.demo tune"
+    },
+    {
+      "id": "undo",
+      "name": "复原上一档",
+      "entry": "/rill/undo",
+      "module_ids": [
+        "http",
+        "policy",
+        "queue",
+        "record"
+      ],
+      "steps": [
+        "复原上一档",
+        "恢复宽度仍保持代号前进",
+        "旧格宽以新代生效"
+      ],
+      "success": "旧格宽以新代生效",
+      "failure": "首次无历史拒绝",
+      "verification": "python3 -m flow.demo undo"
+    },
+    {
+      "id": "traffic",
+      "name": "四路压力对照",
+      "entry": "flow.load",
+      "module_ids": [
+        "http",
+        "client",
+        "queue",
+        "record",
+        "transfer"
+      ],
+      "steps": [
+        "四路压力对照",
+        "端到端等待包含实际工作",
+        "回执给出分位数和吞吐"
+      ],
+      "success": "回执给出分位数和吞吐",
+      "failure": "非法场景拒绝",
+      "verification": "python3 -m flow.demo traffic"
+    },
+    {
+      "id": "watch",
+      "name": "现场采样",
+      "entry": "flow.watch",
+      "module_ids": [
+        "http",
+        "observe",
+        "queue",
+        "record",
+        "client"
+      ],
+      "steps": [
+        "现场采样",
+        "进程与票号的作用域",
+        "持续查看同一实例"
+      ],
+      "success": "持续查看同一实例",
+      "failure": "实例变化中止",
+      "verification": "python3 -m flow.demo watch"
+    },
+    {
+      "id": "history",
+      "name": "回执接读",
+      "entry": "/rill/history",
+      "module_ids": [
+        "http",
+        "record",
+        "queue",
+        "observe",
+        "client"
+      ],
+      "steps": [
+        "回执接读",
+        "留存滚动与提取边界并存",
+        "按结束位置输出采样时已有回执"
+      ],
+      "success": "按结束位置输出采样时已有回执",
+      "failure": "旧实例拒绝",
+      "verification": "python3 -m flow.demo history"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "snapshot_consistency",
+      "concurrency",
+      "resource_lifecycle",
+      "policy_rules",
+      "ranking_reorder",
+      "time_semantics",
+      "state_machine",
+      "versioning_audit",
+      "recovery_rollback",
+      "capacity",
+      "lineage",
+      "export_freeze"
+    ]
+  }
+}

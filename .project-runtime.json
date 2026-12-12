@@ -1,0 +1,63 @@
+{
+  "language": "Python + HTML",
+  "project_shape": "fullstack",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".js",
+    ".css"
+  ],
+  "build_command": "python3 -m compileall -q rill flow serve.py",
+  "run_command": "python3 serve.py",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "read",
+      "command": "python3 -m flow.demo read"
+    },
+    {
+      "workflow_id": "fill",
+      "command": "python3 -m flow.demo fill"
+    },
+    {
+      "workflow_id": "xor",
+      "command": "python3 -m flow.demo xor"
+    },
+    {
+      "workflow_id": "conditional",
+      "command": "python3 -m flow.demo conditional"
+    },
+    {
+      "workflow_id": "contention",
+      "command": "python3 -m flow.demo contention"
+    },
+    {
+      "workflow_id": "inspect",
+      "command": "python3 -m flow.demo inspect"
+    },
+    {
+      "workflow_id": "withdraw",
+      "command": "python3 -m flow.demo withdraw"
+    },
+    {
+      "workflow_id": "tune",
+      "command": "python3 -m flow.demo tune"
+    },
+    {
+      "workflow_id": "undo",
+      "command": "python3 -m flow.demo undo"
+    },
+    {
+      "workflow_id": "traffic",
+      "command": "python3 -m flow.demo traffic"
+    },
+    {
+      "workflow_id": "watch",
+      "command": "python3 -m flow.demo watch"
+    },
+    {
+      "workflow_id": "history",
+      "command": "python3 -m flow.demo history"
+    }
+  ]
+}
